@@ -698,6 +698,17 @@ def _calc_coeffs_full(
   source_i = merged_source_profiles.total_sources('T_i', geo)
   source_e = merged_source_profiles.total_sources('T_e', geo)
 
+  # 2026-11-24 (dipole project, thermal T1): electron heat source returned by
+  # the transport closure (QLDipole_nU's KFK closure, mapping-table row E7),
+  # W/m^3 on faces. Cell value = mean of the two bounding faces; times
+  # geo.vpr, the same convention as total_sources() above. Evaluated at the
+  # coefficient state (explicit in T, like every other state-dependent
+  # coefficient on the linear path). Trace-time-static None check: an exact
+  # no-op for every transport model that leaves the field None.
+  if turbulent_transport.heat_source_face_el is not None:
+    _q_face = turbulent_transport.heat_source_face_el
+    source_e += 0.5 * (_q_face[:-1] + _q_face[1:]) * geo.vpr
+
   # Add the Qei effects.
   qei = merged_source_profiles.qei
   source_mat_ii = qei.implicit_ii * geo.vpr

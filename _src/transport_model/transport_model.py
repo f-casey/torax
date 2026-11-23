@@ -125,6 +125,17 @@ class TurbulentTransport:
   # term when use_entropy_chi_e=True; every other transport model leaves this
   # None and is completely unaffected by this field's existence.
   v_heat_face_el: jax.Array | None = None
+  # 2026-11-24 (dipole project, thermal T1): electron heat SOURCE produced by
+  # the transport closure itself, W/m^3, on the FACE grid (so the generic
+  # smoothing/tree_map paths see the same shape as every other field).
+  # calc_coeffs.py averages it to cells and multiplies by geo.vpr, exactly as
+  # TORAX does for every source profile (SourceProfiles.total_sources). Used
+  # by QLDipole_nU's KFK heat closure for the QL exchange term (mapping table
+  # row E7), which is volumetric and has no other slot. None (default) is an
+  # exact no-op: calc_coeffs.py only touches source_e when it is not None.
+  # NOT handled by zero_out_disabled_channels / _apply_domain_restriction /
+  # _apply_clipping / _apply_transport_patches (same as v_heat_face_el).
+  heat_source_face_el: jax.Array | None = None
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
