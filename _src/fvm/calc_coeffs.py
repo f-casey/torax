@@ -664,6 +664,10 @@ def _calc_coeffs_full(
   # jit), an exact no-op for everything except this project's own model.
   if turbulent_transport.v_heat_face_el is not None:
     v_heat_face_el += turbulent_transport.v_heat_face_el
+  # 2026-11-30: ion counterpart (two-species option (b)), same convention.
+  # Trace-time-static None check: exact no-op when the model leaves it None.
+  if turbulent_transport.v_heat_face_ion is not None:
+    v_heat_face_ion += turbulent_transport.v_heat_face_ion
 
   # Add Phi_b_dot terms to heat transport convection
   v_heat_face_ion += (
@@ -708,6 +712,11 @@ def _calc_coeffs_full(
   if turbulent_transport.heat_source_face_el is not None:
     _q_face = turbulent_transport.heat_source_face_el
     source_e += 0.5 * (_q_face[:-1] + _q_face[1:]) * geo.vpr
+  # 2026-11-30: ion counterpart (two-species option (b)), same convention:
+  # W/m^3 on faces, cell = mean of the bounding faces, times geo.vpr.
+  if turbulent_transport.heat_source_face_ion is not None:
+    _qi_face = turbulent_transport.heat_source_face_ion
+    source_i += 0.5 * (_qi_face[:-1] + _qi_face[1:]) * geo.vpr
 
   # Add the Qei effects.
   qei = merged_source_profiles.qei

@@ -255,6 +255,10 @@ class CoreTransport:
   # 2026-11-24: pass-through of TurbulentTransport.heat_source_face_el, for
   # the same splat reason as v_heat_face_el above. None = exact no-op.
   heat_source_face_el: jax.Array | None = None
+  # 2026-11-30: pass-through of TurbulentTransport.v_heat_face_ion and
+  # heat_source_face_ion (same splat reason). None = exact no-op.
+  v_heat_face_ion: jax.Array | None = None
+  heat_source_face_ion: jax.Array | None = None
 
   def __post_init__(self):
     # Use the array size of chi_face_el as a template.

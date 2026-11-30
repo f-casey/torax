@@ -136,6 +136,15 @@ class TurbulentTransport:
   # NOT handled by zero_out_disabled_channels / _apply_domain_restriction /
   # _apply_clipping / _apply_transport_patches (same as v_heat_face_el).
   heat_source_face_el: jax.Array | None = None
+  # 2026-11-30 (dipole project, two-species option (b)): ION counterparts of
+  # v_heat_face_el and heat_source_face_el, same units, grid and conventions.
+  # calc_coeffs.py adds v_heat_face_ion into the T_i heat convection and
+  # heat_source_face_ion (face average x geo.vpr) into source_i, only when not
+  # None. None (default) is an exact no-op. Like the electron slots, NOT
+  # handled by zero_out_disabled_channels / _apply_domain_restriction /
+  # _apply_clipping / _apply_transport_patches.
+  v_heat_face_ion: jax.Array | None = None
+  heat_source_face_ion: jax.Array | None = None
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
