@@ -163,6 +163,18 @@ class RuntimeParams:
   implicit_recycling_bc: bool = dataclasses.field(
       metadata={'static': True}
   )
+  # IMPLICIT SHEATH BC (2026-12-03). Sheath-limited inner condition for n_e,
+  # T_e, T_i (JG-PF Table 2, Eqs. 156-157; ion sheath Eq. 86), re-solved from
+  # the trial state on every residual evaluation. Newton solver only. See
+  # _src/fvm/implicit_sheath.py. Default False is an exact no-op.
+  implicit_sheath_bc: bool = dataclasses.field(metadata={'static': True})
+  sheath_gamma_e: float
+  sheath_gamma_i: float
+  sheath_L_par: float
+  sheath_delta_lim: float
+  sheath_c_conv: float
+  sheath_m_i: float
+  sheath_Ti_over_Te: float
   current_profile_nu: float
   use_robin_bc: bool = dataclasses.field(metadata={'static': True})
   use_neumann_outer: bool = dataclasses.field(metadata={'static': True})
@@ -422,6 +434,19 @@ class ProfileConditions(torax_pydantic.BaseModelFrozen):
   # Implicit recycling BC -- see the dataclass field above. Default False is an
   # exact no-op (the BC stays frozen at the old time level, as before).
   implicit_recycling_bc: Annotated[bool, torax_pydantic.JAX_STATIC] = False
+  # Implicit sheath BC -- see the dataclass field above. gamma_e, gamma_i:
+  # sheath energy transmission coefficients; L_par (m), delta_lim (m): limiter
+  # connection length and layer thickness; c_conv: convective coefficient of
+  # the casing term; m_i (kg): ion mass in c_s; Ti_over_Te: T_i/T_e used in
+  # c_s when T_i is not evolved. Default False is an exact no-op.
+  implicit_sheath_bc: Annotated[bool, torax_pydantic.JAX_STATIC] = False
+  sheath_gamma_e: float = 5.0
+  sheath_gamma_i: float = 2.5
+  sheath_L_par: float = 1.0
+  sheath_delta_lim: float = 0.01
+  sheath_c_conv: float = 2.5
+  sheath_m_i: float = 1.6738e-27
+  sheath_Ti_over_Te: float = 1.0
   current_profile_nu: float = 1.0
   initial_j_is_total_current: Annotated[bool, torax_pydantic.JAX_STATIC] = False
   # TODO(b/434175938): Remove this before the V2 API release in place of

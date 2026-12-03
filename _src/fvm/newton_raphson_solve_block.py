@@ -28,10 +28,12 @@ from torax._src import physics_models as physics_models_lib
 from torax._src import state as state_module
 from torax._src.config import runtime_params as runtime_params_lib
 from torax._src.core_profiles import convertors
+from torax._src.core_profiles import updaters
 from torax._src.fvm import calc_coeffs
 from torax._src.fvm import cell_variable
 from torax._src.fvm import enums
 from torax._src.fvm import fvm_conversions
+from torax._src.fvm import implicit_sheath
 from torax._src.fvm import residual_and_loss
 from torax._src.geometry import geometry
 from torax._src.solver import jax_root_finding
@@ -154,6 +156,12 @@ def newton_raphson_solve_block(
   """
   # pyformat: enable
 
+  # IMPLICIT SHEATH BC (2026-12-03, flagged): the t+dt inner constraints are
+  # the OLD state's solved face values (what the face-0 coefficients see); the
+  # residual re-solves them, and the solved values are written back below.
+  if runtime_params_t_plus_dt.profile_conditions.implicit_sheath_bc:
+    core_profiles_t_plus_dt = implicit_sheath.lag_inner_constraints(
+        core_profiles_t_plus_dt, x_old, evolving_names)
   coeffs_old = coeffs_callback(
       runtime_params_t,
       geo_t,
@@ -235,6 +243,23 @@ def newton_raphson_solve_block(
   x_new = fvm_conversions.vec_to_cell_variable_tuple(
       x_root, core_profiles_t_plus_dt, evolving_names
   )
+  if runtime_params_t_plus_dt.profile_conditions.implicit_sheath_bc:
+    # the same construction as the residual at x_root, kept in the new state
+    cp_root = updaters.update_core_profiles_during_step(
+        x_new, runtime_params_t_plus_dt, geo_t_plus_dt,
+        core_profiles_t_plus_dt, evolving_names)
+    coeffs_root = calc_coeffs.calc_coeffs(
+        runtime_params=runtime_params_t_plus_dt, geo=geo_t_plus_dt,
+        core_profiles=cp_root,
+        explicit_source_profiles=explicit_source_profiles,
+        physics_models=physics_models, evolving_names=evolving_names,
+        use_pereverzev=False)
+    x_new, _sh_info = implicit_sheath.solve_sheath_bc(
+        x=x_new, coeffs=coeffs_root, evolving_names=evolving_names,
+        pc=runtime_params_t_plus_dt.profile_conditions, geo=geo_t_plus_dt,
+        dirichlet_mode=runtime_params_t_plus_dt.solver.convection_dirichlet_mode,
+        neumann_mode=runtime_params_t_plus_dt.solver.convection_neumann_mode)
+    implicit_sheath.record(_sh_info)
   solver_numeric_outputs = state_module.SolverNumericOutputs(
       inner_solver_iterations=jnp.array(
           metadata.iterations, jax_utils.get_int_dtype()

@@ -38,6 +38,7 @@ from torax._src.fvm import cell_variable
 from torax._src.fvm import discrete_system
 from torax._src.fvm import fvm_conversions
 from torax._src.fvm import implicit_recycling
+from torax._src.fvm import implicit_sheath
 from torax._src.geometry import geometry
 from torax._src.sources import source_profiles
 
@@ -258,6 +259,22 @@ def theta_method_block_residual(
   )
 
   solver_params = runtime_params_t_plus_dt.solver
+
+  # IMPLICIT SHEATH BC (2026-12-03, flagged). Re-solve the inner constraints of
+  # n_e, T_e (, T_i) from the trial state so the operator's face-0 fluxes equal
+  # the sheath-limited layer fluxes (JG-PF Eqs. 156-157). Before recycling,
+  # which reads the n_e constraint. Static flag: off is bit-identical. See
+  # _src/fvm/implicit_sheath.py.
+  if runtime_params_t_plus_dt.profile_conditions.implicit_sheath_bc:
+    x_new_guess, _ = implicit_sheath.solve_sheath_bc(
+        x=x_new_guess,
+        coeffs=coeffs_new,
+        evolving_names=evolving_names,
+        pc=runtime_params_t_plus_dt.profile_conditions,
+        geo=geo_t_plus_dt,
+        dirichlet_mode=solver_params.convection_dirichlet_mode,
+        neumann_mode=solver_params.convection_neumann_mode,
+    )
 
   # IMPLICIT RECYCLING BC (2026-10-16, flagged). Re-solve the neutral inner
   # Dirichlet constraint from the TRIAL state, so recycling is exact at the
