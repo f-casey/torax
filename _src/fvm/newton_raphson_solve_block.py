@@ -33,6 +33,7 @@ from torax._src.fvm import calc_coeffs
 from torax._src.fvm import cell_variable
 from torax._src.fvm import enums
 from torax._src.fvm import fvm_conversions
+from torax._src.fvm import implicit_outer_T
 from torax._src.fvm import implicit_sheath
 from torax._src.fvm import residual_and_loss
 from torax._src.geometry import geometry
@@ -162,6 +163,10 @@ def newton_raphson_solve_block(
   if runtime_params_t_plus_dt.profile_conditions.implicit_sheath_bc:
     core_profiles_t_plus_dt = implicit_sheath.lag_inner_constraints(
         core_profiles_t_plus_dt, x_old, evolving_names)
+  # IMPLICIT OUTER T BC (2026-12-15, flagged): same lag for the T right constraints.
+  if runtime_params_t_plus_dt.profile_conditions.outer_T_bc != 'dirichlet':
+    core_profiles_t_plus_dt = implicit_outer_T.lag_outer_constraints(
+        core_profiles_t_plus_dt, x_old, evolving_names)
   coeffs_old = coeffs_callback(
       runtime_params_t,
       geo_t,
@@ -260,6 +265,23 @@ def newton_raphson_solve_block(
         dirichlet_mode=runtime_params_t_plus_dt.solver.convection_dirichlet_mode,
         neumann_mode=runtime_params_t_plus_dt.solver.convection_neumann_mode)
     implicit_sheath.record(_sh_info)
+  if runtime_params_t_plus_dt.profile_conditions.outer_T_bc != 'dirichlet':
+    # the same construction as the residual at x_root, kept in the new state
+    cp_root_o = updaters.update_core_profiles_during_step(
+        x_new, runtime_params_t_plus_dt, geo_t_plus_dt,
+        core_profiles_t_plus_dt, evolving_names)
+    coeffs_root_o = calc_coeffs.calc_coeffs(
+        runtime_params=runtime_params_t_plus_dt, geo=geo_t_plus_dt,
+        core_profiles=cp_root_o,
+        explicit_source_profiles=explicit_source_profiles,
+        physics_models=physics_models, evolving_names=evolving_names,
+        use_pereverzev=False)
+    x_new, _ot_info = implicit_outer_T.solve_outer_T_bc(
+        x=x_new, coeffs=coeffs_root_o, evolving_names=evolving_names,
+        pc=runtime_params_t_plus_dt.profile_conditions, geo=geo_t_plus_dt,
+        dirichlet_mode=runtime_params_t_plus_dt.solver.convection_dirichlet_mode,
+        neumann_mode=runtime_params_t_plus_dt.solver.convection_neumann_mode)
+    implicit_outer_T.record(_ot_info)
   solver_numeric_outputs = state_module.SolverNumericOutputs(
       inner_solver_iterations=jnp.array(
           metadata.iterations, jax_utils.get_int_dtype()

@@ -175,6 +175,11 @@ class RuntimeParams:
   sheath_c_conv: float
   sheath_m_i: float
   sheath_Ti_over_Te: float
+  # IMPLICIT OUTER T BC (2026-12-15). 'dirichlet' (default, exact no-op) |
+  # 'zero_grad' | 'marginal' | 'sheath'; outer_marginal_K for 'marginal'. See
+  # _src/fvm/implicit_outer_T.py.
+  outer_T_bc: str = dataclasses.field(metadata={'static': True})
+  outer_marginal_K: float
   current_profile_nu: float
   use_robin_bc: bool = dataclasses.field(metadata={'static': True})
   use_neumann_outer: bool = dataclasses.field(metadata={'static': True})
@@ -447,6 +452,9 @@ class ProfileConditions(torax_pydantic.BaseModelFrozen):
   sheath_c_conv: float = 2.5
   sheath_m_i: float = 1.6738e-27
   sheath_Ti_over_Te: float = 1.0
+  # Implicit outer T BC -- see the dataclass field above.
+  outer_T_bc: Annotated[str, torax_pydantic.JAX_STATIC] = 'dirichlet'
+  outer_marginal_K: float = 1.0
   current_profile_nu: float = 1.0
   initial_j_is_total_current: Annotated[bool, torax_pydantic.JAX_STATIC] = False
   # TODO(b/434175938): Remove this before the V2 API release in place of
